@@ -3,6 +3,12 @@ import assert from 'node:assert/strict'
 import {deriveSummary,prepareEntry,withoutOrigin,separateUsage,excerpt,usageExcerpt,meaningExcerpt} from '../lib/entry.mjs'
 import {extractEntry,importEntry,recoverSections} from '../lib/import.mjs'
 
+test('首句以带引号的词名加“指”定义对象时优先用完整句，区分指挥或指出', () => {
+  const row = { title: '数学锐锐', summary: '来源 旧版条目…', origin: '“数学锐锐”指《爱数学》丛书中的角色锐锐。她是一位学霸。' }
+  assert.equal(prepareEntry(row).summary, '“数学锐锐”指《爱数学》丛书中的角色锐锐。')
+  assert.equal(deriveSummary({ ...row, origin: '“数学锐锐”指出了这个推导中的漏洞。' }).text, '')
+})
+
 test('整理摘要仅采用完整句，保留原文，避免自动覆盖人工摘要',()=>{
   const row={title:'测试',summary:'来源 一条旧摘录…',usage:'该梗主要用于调侃准备许久却没有机会发挥的情形。可配合失望的表情。',origin:'该梗来自一部作品。'}
   const clean=prepareEntry(row)

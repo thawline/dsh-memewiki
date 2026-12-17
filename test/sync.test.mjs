@@ -16,7 +16,7 @@ function fixture(t) {
     rmSync(dir,{recursive:true,force:true})
   })
   for(const path of ['data','lib','scripts'])mkdirSync(join(dir,path))
-  for(const path of ['scripts/sync-cnmeme.mjs','lib/import.mjs','lib/entry.mjs','lib/sources.mjs']) {
+  for(const path of ['scripts/sync-cnmeme.mjs','lib/import.mjs','lib/entry.mjs','lib/sources.mjs','lib/sync.mjs']) {
     copyFileSync(join(import.meta.dirname,'..',path),join(dir,path))
   }
   const file=join(dir,'data/memes.db')
@@ -35,6 +35,10 @@ function fixture(t) {
     globalThis.fetch=async url=>{
       const u=new URL(url)
       if(u.origin!=='https://cnmeme.wiki')throw Error('Unexpected endpoint')
+      if(scenario==='approved'){
+        if(u.search || !u.pathname.endsWith('/new'))throw Error('预期只访问审核通过的公开详情')
+        return Response.json({item:{...old,title:'正确标题',slug:'new',aliases:[],content_html:'<h2>来源</h2><p>网站修订</p>'}})
+      }
       if (u.search)return Response.json({items,has_more:false})
       const x=items.find(v=>u.pathname.endsWith('/'+v.slug))
       if(scenario==='race'){
@@ -48,7 +52,8 @@ function fixture(t) {
     }
   `)
   const run=(scenario,...args)=>spawnSync(process.execPath,['--import','./mock.mjs','scripts/sync-cnmeme.mjs',...args],{
-    cwd:dir,encoding:'utf8',timeout:12000,env:{...process.env,MEME_STUB:scenario}
+    cwd:dir,encoding:'utf8',timeout:12000,env:{...process.env,MEME_STUB:scenario},
+    input:JSON.stringify([{slug:'old',entry_slug:'new',title:'旧词'}])
   })
   function state(path=file) {
     const db=new DatabaseSync(path,{readOnly:true})
@@ -112,4 +117,28 @@ test('下载期间数据库被另一连接编辑时停止合并',t=>{
   assert.equal(state().old.summary,'下载期间手改')
   assert.equal(state().fresh,undefined)
   assert.equal(backups().length,0)
+})
+
+test('审核回流只请求新地址，保持全站同步时间，可幂等重试',t=>{
+  const {run,file,state,backups}=fixture(t)
+  const before=state()
+  for(let i=0;i<2;i++){
+    const r=run('approved','--approved-only')
+    assert.equal(r.status,0,r.stderr)
+    const result=JSON.parse(r.stdout.match(/^SYNC_RESULT (.*)$/m)[1])
+    assert.deepEqual(result.applied,['new'])
+    assert.equal(result.renamed,1-i)
+    assert.equal(result.updated,1-i)
+    assert.equal(result.added,0)
+    assert.equal(result.total,1)
+    assert.equal(state().built,before.built)
+  }
+  const check=new DatabaseSync(file,{readOnly:true})
+  const row=check.prepare("select * from memes where title='正确标题'").get()
+  assert.equal(row.slug,'new')
+  assert.ok(row.aliases.split(',').includes('旧词'))
+  assert.equal(row.origin,'原有出处')
+  assert.equal(check.prepare("select remote from meme_sync_conflicts where field='origin'").get().remote,'网站修订')
+  check.close()
+  assert.equal(backups().length,1)
 })
