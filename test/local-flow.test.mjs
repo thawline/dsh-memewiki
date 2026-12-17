@@ -32,7 +32,7 @@ test('预热不注入，下一轮只取相关字段，词库变动刷新缓存',
   assert.equal(select(['芜湖的出处']).prompt, '')
 })
 
-test('问称呼时保留人物背景，释义和背景共用原有长度上限', t => {
+test('问称呼时只给释义，追问来历时再取完整出处', t => {
   const { db, select } = fixture(t)
   const source = '这个称呼源于一位主播。'
   db.prepare('UPDATE memes SET summary=?, origin=?').run('泛指一类玩家。'.repeat(30), source + '其余内容不展开。')
@@ -40,7 +40,8 @@ test('问称呼时保留人物背景，释义和背景共用原有长度上限',
   const result = select(request)
   assert.equal(result.field, 'meaning')
   assert.match(result.prompt, /泛指一类玩家。/)
-  assert.match(result.prompt, /背景 这个称呼源于一位主播。$/)
+  assert.doesNotMatch(result.prompt, /背景|主播|其余内容/)
+  assert.match(select([...request,'出处呢？']).prompt, /这个称呼源于一位主播。其余内容不展开。/)
   assert.ok(Array.from(result.prompt.split('\n释义 ')[1]).length <= 145)
   assert.doesNotMatch(select(['芜湖是什么意思？']).prompt, /主播/)
   db.prepare('UPDATE memes SET origin=?').run('这个词最初出现在某论坛。')

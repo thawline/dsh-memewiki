@@ -21,6 +21,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { importEntry as 转行 } from '../lib/import.mjs'
+import { saveSources } from '../lib/sources.mjs'
 
 const 根目录 = dirname(dirname(fileURLToPath(import.meta.url)))
 const 词库文件 = join(根目录, 'data', 'memes.db')
@@ -69,7 +70,7 @@ async function 扫列表() {
     const 条 = 数据.items
     if (!Array.isArray(条) || (!条.length && 数据.has_more)) throw Error('词条列表格式不完整')
     if (!条.length) break
-    for (const { slug, title, updated_at } of 条) {
+    for (const { slug, title, updated_at, source_video } of 条) {
       if (typeof title!=='string' || !title.trim() || typeof slug!=='string' || !slug.trim() ||
           slug==='.' || slug==='..' || !Number.isFinite(Date.parse(updated_at))) {
         throw Error('公开词条列表字段不完整，未写库')
@@ -77,7 +78,7 @@ async function 扫列表() {
       if (标题集.has(title) || 标识集.has(slug)) throw Error('翻页期间列表发生重复，请稍后重试，未写库')
       标题集.add(title)
       标识集.add(slug)
-      全部.push({ slug, title, updated_at })
+      全部.push({ slug, title, updated_at, source_video })
     }
     offset += 条.length
     页++
@@ -157,7 +158,7 @@ for (let i = 0; i < 目标.length; i++) {
     if (!item || item.slug !== it.slug || item.title !== it.title || !item.content_html) throw Error('详情不完整或站点已改名')
     const 行 = 转行(item)
     if (行.title!==it.title || 行.slug!==it.slug || !(行.origin || 行.usage || 行.other)) throw Error('没有可导入的正文')
-    详情.push(行)
+    详情.push({...行,source_video:item.source_video??it.source_video})
   } catch (e) {
     失败++
     console.log(`  失败：${it.title}（${e.message}）`)
@@ -195,6 +196,7 @@ db.exec('BEGIN IMMEDIATE')
 try {
   if (版本.get().data_version !== 起始版本) throw Error('备份期间词库发生变化，请重新同步。')
   db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)')
+  const 资料 = []
   for (const 行 of 详情) {
     const 旧 = db.prepare('SELECT * FROM memes WHERE title = ?').get(行.title)
     if (旧 && 只加新条) continue
@@ -204,6 +206,7 @@ try {
       失败++
       continue
     }
+    资料.push(行)
     if (!旧) {
       db.prepare(
         'INSERT INTO memes (title, slug, tags, usage, origin, other, summary, aliases) VALUES (?,?,?,?,?,?,?,?)',
@@ -231,6 +234,7 @@ try {
       }
     }
   }
+  saveSources(db,资料)
   const 总数 = db.prepare('SELECT COUNT(*) AS n FROM memes').get().n
   // Advance only to the newest observed server timestamp. Edits made while
   // the long download ran must remain visible on the next full pass.

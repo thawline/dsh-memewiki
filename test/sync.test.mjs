@@ -16,7 +16,7 @@ function fixture(t) {
     rmSync(dir,{recursive:true,force:true})
   })
   for(const path of ['data','lib','scripts'])mkdirSync(join(dir,path))
-  for(const path of ['scripts/sync-cnmeme.mjs','lib/import.mjs','lib/entry.mjs']) {
+  for(const path of ['scripts/sync-cnmeme.mjs','lib/import.mjs','lib/entry.mjs','lib/sources.mjs']) {
     copyFileSync(join(import.meta.dirname,'..',path),join(dir,path))
   }
   const file=join(dir,'data/memes.db')
@@ -30,7 +30,7 @@ function fixture(t) {
     import {DatabaseSync} from 'node:sqlite'
     const scenario=process.env.MEME_STUB
     const old={title:'旧词',slug:'old',updated_at:'2025-03-03T00:00:00Z'}
-    const fresh={title:'新词',slug:'fresh',updated_at:'2025-03-02T00:00:00Z'}
+    const fresh={title:'新词',slug:'fresh',updated_at:'2025-03-02T00:00:00Z',source_video:{bvid:'BV1aNHSeuENh'}}
     const items=scenario==='duplicate'?[old,old]:scenario==='conflict'?[{...old,title:'改名'}]:[old,fresh]
     globalThis.fetch=async url=>{
       const u=new URL(url)
@@ -76,6 +76,9 @@ test('试运行、只增新条、全量增量同步均保留本地别名，记�
   assert.equal(state().built,before.built)
   assert.deepEqual(state().old,before.old)
   assert.equal(state().fresh.summary,'“新词”常用来表示遇到开心的事情。')
+  const check=new DatabaseSync(file,{readOnly:true})
+  assert.equal(check.prepare("select bvid from meme_sources where title='新词'").get().bvid,'BV1aNHSeuENh')
+  check.close()
   assert.match(run('regular','--no-existing').stdout,/完成：2 → 2 条（新增 0，更新 0）/)
   const full=run('regular')
   assert.equal(full.status,0,full.stderr)
