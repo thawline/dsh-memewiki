@@ -153,3 +153,25 @@ test('缓存的解释不得串入受限问题，编辑后按词库版本更新',
   assert.match(get(question).prompt,/完全不同/)
   assert.doesNotMatch(get(question).prompt,/意料之外/)
 })
+
+test('查出处允许有限的叙事插话，不能跨过引入新对象的消息',t=>{
+  const get=setup(t),start='刚刷到显眼包这个梗，我来请教一下。'
+  const last='你知道最早是谁说的吗？'
+  assert.equal(get(start,'午饭时我同事聊到的。','我差点笑到呛水。',last).title,'显眼包')
+  for(const next of ['同事刚分享了一首老歌。','她发来一份设备说明书。','接下来查快递。','这个话题说完了。','我想买一个徽章。']) {
+    assert.equal(get(start,next,last).prompt,'',next)
+  }
+  for(const next of ['蓝牙技术最早是谁发明的？','这本书最早在哪儿出版？','我今天看了一部新剧，它是从哪儿来的？']) {
+    assert.equal(get(start,next).prompt,'',next)
+  }
+})
+
+test('将聊天记录里的原话与真正想用的梗分开',t=>{
+  const get=setup(t)
+  const r=get('同学问我“今天怎么穿得这么亮”，借显眼包这个梗回他一句，不用说来龙去脉。')
+  assert.equal(r.title,'显眼包')
+  assert.equal(r.field,'usage')
+  assert.doesNotMatch(r.prompt,/出处内容/)
+  assert.equal(get('下一句只要把猫替换成表情，其他别动。','老六').prompt,'')
+  assert.equal(get('我发的下一行全都倒过来写，免解释。','显眼包').prompt,'')
+})
