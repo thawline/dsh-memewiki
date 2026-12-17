@@ -1,6 +1,6 @@
 {
   "name": "dsh-memewiki",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "description": "梗百科：6792 条梗/黑话词库，自动查梗并注入上下文，不让模型硬猜。支持一键下载社区最新词库、提交新梗，与社区共创。",
   "license": "MIT",
   "type": "module",
