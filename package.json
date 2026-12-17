@@ -1,7 +1,7 @@
 {
   "name": "dsh-memewiki",
-  "version": "0.1.24",
-  "description": "梗百科：6792 条梗/黑话词库，自动查梗并注入上下文，不让模型硬猜。支持一键下载社区最新词库、提交新梗，与社区共创。",
+  "version": "0.1.25",
+  "description": "梗百科，内置 8502 条词条。支持本地多轮预查、按需注入、社区同步和通用 Agent 接口。",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
