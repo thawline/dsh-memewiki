@@ -6,8 +6,8 @@ import { createSelector, recentUsers } from '../lib/prefetch.mjs'
 function fixture(t) {
   const db = new DatabaseSync(':memory:')
   t.after(() => db.close())
-  db.exec('CREATE TABLE memes (title TEXT PRIMARY KEY, aliases TEXT)')
-  const insert = db.prepare('INSERT INTO memes VALUES (?, ?)')
+  db.exec("CREATE TABLE memes (title TEXT PRIMARY KEY, aliases TEXT, summary TEXT DEFAULT '含义', usage TEXT DEFAULT '用法', origin TEXT DEFAULT '来历')")
+  const insert = db.prepare('INSERT INTO memes (title, aliases) VALUES (?, ?)')
   insert.run('芜湖', 'wuhu')
   insert.run('我看不懂，但我大受震撼', '')
   insert.run('去码头整点薯条', '')
@@ -87,12 +87,12 @@ test('长标题、别名、短查询与未收录词', t => {
   assert.equal(select(['「芜湖小猫球」是什么梗？']).prompt, '')
 })
 
-test('仅保留最近四条用户消息，跳过其他插件注入的文本', () => {
-  const events = ['一', '二', '三', '四', '五'].map(text => ({
+test('仅保留最近八条用户消息，跳过其他插件注入的文本', () => {
+  const events = ['一', '二', '三', '四', '五', '六', '七', '八', '九'].map(text => ({
     type: 'user/message', payload: { text },
   }))
   events.push({ type: 'assistant/message', payload: { text: '好' } })
   events.push({ type: 'user/message', payload: { text: '提示', source: { kind: 'plugin' } } })
   const recent = recentUsers({ snapshotEvents: () => events }, p => p.text)
-  assert.deepEqual(recent, ['二', '三', '四', '五'])
+  assert.deepEqual(recent, ['二', '三', '四', '五', '六', '七', '八', '九'])
 })

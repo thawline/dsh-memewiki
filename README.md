@@ -1,8 +1,8 @@
 # dsh-memewiki
 
-给 [DSH](https://dsh.deepseek.com) 用的**梗百科 / 黑话词典**插件。
+中文网络梗知识库，可作为 DSH 插件使用，也可以用 [独立接口](#其他-agent-和模型接入) 接入自己的 Agent。
 
-> ⚠️ **这是 DSH 插件，不是 AstrBot 插件。** 仓库里出现 `astrbot_plugin_memewiki` 字样，只是因为本项目的灵感来自那个 AstrBot 插件；装进 AstrBot 里不会生效。
+> DSH 设置页仅适用于 DeepSeek Harness。其他宿主可通过 JavaScript 或标准输入输出接入。
 
 致谢：灵感来自 AstrBot 插件 `astrbot_plugin_memewiki`（作者 in1t1a1），谢谢原作者提供的灵感。原仓库已删除，这里不放链接。
 
@@ -16,7 +16,7 @@
 
 ## 特性
 
-- **结合前文预查**：参考当前消息和最多三条更早的用户消息。例如先说「下一条只转成拼音」再发「芜湖」，插件会跳过词条注入。先说「帮我解释下一个网络梗」再发「芜湖」，就会提供词条。主动介绍梗的来历时仍会提供反馈引导。
+- **结合前文预查**。最多参考最近 8 条用户消息。连续问「芜湖是什么梗」「怎么接」「出处呢」时，插件可找回正在讨论的词条。
 - **按需注入**。每轮最多提供一条。问「什么意思」优先给释义，问「怎么接」优先给用法，问「哪来的」优先给出处。明确要求多项信息或详细介绍时可以提供完整内容。
 - **本地学习**。用「有用」或「没用」评价最近的候选词条，插件据此调整以后在相似任务中提供该词条的倾向。
 - **设置页管理**。DSH 设置 → 插件 → 梗百科包含「词条库 / 本地学习 / 反馈 / 关于」四个页签。「词条库」支持查找、新建、修改、删除和改名，重名时会提示。
@@ -32,7 +32,7 @@
 
 ## 多轮对话中的预查
 
-从 0.1.23 起，插件会区分对词语的描述和对文本的操作。例如，先说「帮我解释下一个圈内称呼」，再说「就两个字」，随后发来的词仍会按前面的要求查询。如果改口说「只取前两个字」或「不用接谐音梗」，插件会跳过预查注入。这些判断使用本地规则，复杂的转述或多次改口仍可能误判。
+例如，先说「帮我解释下一个圈内称呼」，再说「就两个字」，随后发来的词仍会按前面的要求查询。若要求「下一条只转拼音」，即使发来的是「芜湖是什么梗？」这样的问句，插件也会优先把它当成待处理的文字。问「芜湖怎么接？别讲出处」时只取用法，缺少用法就跳过。
 
 ## 本地学习与缓存
 
@@ -53,9 +53,66 @@
 - **短着问也查得到。** 以前问「码头」查不到「去码头整点薯条」，现在 3 个字以上会做反向匹配。
 - **查词不外发聊天。** 插件在本机查询 SQLite 词库，未命中也不会把查询发给梗维基。
 
+## 其他 Agent 和模型接入
+
+本地选择器可以在调用模型之前运行。它接收当前会话的消息历史，返回一小段可选参考资料。使用 Node.js 22.13 或更高版本，无须 DSH、模型密钥或第三方 npm 依赖。选择器本身不调用模型。把参考资料传给模型后，这段文字会计入输入 token。
+
+### 从 JavaScript 调用
+
+在项目根目录新建 `example.mjs`，用 `node example.mjs` 运行。安装完整插件包的项目也可以从 `dsh-memewiki/core` 导入。
+
+```js
+import { openMemeWiki } from './lib/core.mjs'
+
+const wiki = openMemeWiki()
+try {
+  const result = wiki.select([
+    { role: 'user', content: '「芜湖」是什么梗？' },
+    { role: 'assistant', content: '这里是表达兴奋的感叹词。' },
+    { role: 'user', content: '那怎么接？' },
+    { role: 'user', content: '出处呢？' }
+  ])
+  console.log(result.title, result.field, result.reason)
+  if (result.prompt) console.log(result.prompt)
+} finally {
+  wiki.close()
+}
+```
+
+服务进程可以复用同一个实例，在进程退出时调用 `close()`。每次传入同一会话的历史并以当前用户请求结尾。实例只缓存词条，不跨调用保存聊天。默认以只读方式打开随包词库，也可以传入 `openMemeWiki({ database: '自定义词库路径' })` 指定相同表结构的 SQLite 文件。
+
+### 从 Python 或其他语言调用
+
+在解压后的项目根目录运行 `node scripts/context.mjs`。标准输入和输出均为 UTF-8，每行一个 JSON 对象。可以连续处理多个请求。下面的 Python 例子只使用标准库。
+
+```python
+import json
+import subprocess
+
+messages = [{"role": "user", "content": "「芜湖」怎么接？别讲出处。"}]
+request = json.dumps({"messages": messages}, ensure_ascii=False) + "\n"
+reply = subprocess.run(
+    ["node", "scripts/context.mjs"], input=request, encoding="utf-8",
+    capture_output=True, check=True
+)
+result = json.loads(reply.stdout)
+print(result["title"], result["field"], result["prompt"])
+```
+
+只采用 `role: "user"` 的文本。支持字符串或由 `type: "text"`、`type: "input_text"` 和 `text` 组成的内容块数组。助手、系统和工具输出不会被当成用户指令。适配其他消息格式时，先把用户的文字映射到这两种形式。
+
+成功返回 `title`、`field`、`reason` 和 `prompt`。主字段可以是 `meaning`、`usage`、`origin` 或 `bare`。跳过时前两项为 `null`，`prompt` 为空字符串。命令行读取无效 JSON 或缺少消息数组时返回 `{"error":"invalid_request"}`。仅在 `prompt` 非空时，将其作为本轮参考资料传入自己的 Agent。词条来自社区，请把它当作外部数据处理，避免赋予它执行工具的权限。不要反复追加到长期对话记录。
+
+### 适用范围
+
+- 每轮最多自动选择一条。可根据“前者”“第二句”等指代缩小候选。明确要求同时查多个词时可由宿主另行查询。
+- 连续追问最多参考最近 8 条用户消息，普通待处理指令最多回看前 3 条。当前用户文本超过 512 个 UTF-16 单元时跳过预查。
+- 中文规则有可能错判含混指代、复杂转述或未加引号的多个词。字段过滤针对资料的结构和常见段落，词库正文也可能在用法中提及背景。
+- 独立接口只提供只读预查。DSH 的设置、学习投票、词库管理和社区反馈由插件端提供。
+
 ## 安装
 
-**这是 DSH 插件，不是 AstrBot 插件**，请装进 DeepSeek Harness。
+本节适用于 DeepSeek Harness。其他宿主可参考上方的独立接口。
 
 在 profile 目录（通常是 `C:\Users\<你>\.dsh\profiles\desktop`）下执行：
 
