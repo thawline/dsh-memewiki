@@ -9,20 +9,29 @@ const file = process.argv[3] ? resolve(process.argv[3]) : null
 if (file && !file.endsWith('.json')) throw Error('请用 .json 文件保存测试结果。')
 const { openMemeWiki } = await import(pathToFileURL(join(root, 'lib/core.mjs')))
 const db = new DatabaseSync(join(root, 'data/memes.db'), { readOnly: true })
-const rows = db.prepare('SELECT title, aliases, origin FROM memes ORDER BY title').all()
-const refs = new Map(db.prepare('SELECT * FROM meme_sources').all().map(r => [r.title, r]))
+const { addSpelling } = await import(pathToFileURL(join(root, 'lib/retro.mjs')))
+const { attachAdditions, inContext } = await import(pathToFileURL(join(root, 'lib/supplements.mjs')))
+const { sourceReader } = await import(pathToFileURL(join(root,'lib/sources.mjs')))
+attachAdditions(db)
+const wiki = openMemeWiki()
+const catalog = db.prepare('SELECT title, aliases, origin, slug, summary FROM memes ORDER BY title').all().map(row=>inContext(row))
+addSpelling(catalog)
+const rows = catalog.filter(row=>wiki.rating(row.title)?.recommended)
+if (!rows.length)throw Error('精选梗库为空，停止测评')
+const reader=sourceReader(db)
+const refs = new Map(rows.map(r=>[r.title,reader(r)]))
 db.close()
-const titles = new Set(rows.map(r => r.title))
+const titles = new Set(catalog.map(r => r.title))
 const names = new Map()
-for (const row of rows) {
+for (const row of catalog) {
   for (const a of (row.aliases || '').split(',').map(s => s.trim()).filter(Boolean)) {
     if (titles.has(a)) continue
     names.set(a, names.has(a) && names.get(a) !== row.title ? null : row.title)
   }
 }
-const aliasRows = [...names].filter(([,r]) => r).map(([alias,title]) => ({alias,title}))
-const report = { titles: rows.length, uniqueAliases: aliasRows.length, tests: [] }
-const wiki = openMemeWiki()
+const selected = new Set(rows.map(row=>row.title))
+const aliasRows = [...names].filter(([,r]) => selected.has(r)).map(([alias,title]) => ({alias,title}))
+const report = { scope:'recommended', titles: rows.length, uniqueAliases: aliasRows.length, tests: [] }
 const labels = [
   ['X是什么梗？', 'meaning'],
   ['「X」是什么意思？', 'meaning'],
@@ -49,8 +58,8 @@ try {
       const turns = pattern.split('\n').map(s => ({ role: 'user', content: s.replace('X', () => name) }))
       const { title, field, prompt, reason } = wiki.select(turns)
       const ref = refs.get(row.title)
-      const link = ref && 'https://cnmeme.wiki/entry/' + encodeURIComponent(ref.slug)
-      const video = ref?.bvid && 'https://www.bilibili.com/video/' + ref.bvid + '/'
+      const link = ref?.wiki
+      const video = ref?.video
       const hasSource = /\n(?:出处|资料链接|相关视频（不代表首发）) /.test(prompt)
       let metric
       if (intent === 'skip') metric = !title && !prompt ? 'pass' : 'invalid'

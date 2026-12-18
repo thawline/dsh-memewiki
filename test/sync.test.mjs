@@ -16,7 +16,7 @@ function fixture(t) {
     rmSync(dir,{recursive:true,force:true})
   })
   for(const path of ['data','lib','scripts'])mkdirSync(join(dir,path))
-  for(const path of ['scripts/sync-cnmeme.mjs','lib/import.mjs','lib/entry.mjs','lib/sources.mjs','lib/sync.mjs']) {
+  for(const path of ['scripts/sync-cnmeme.mjs','lib/import.mjs','lib/entry.mjs','lib/sources.mjs','lib/supplements.mjs','lib/additions.mjs','lib/sync.mjs']) {
     copyFileSync(join(import.meta.dirname,'..',path),join(dir,path))
   }
   const file=join(dir,'data/memes.db')

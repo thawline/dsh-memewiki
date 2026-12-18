@@ -1,7 +1,7 @@
 {
   "name": "dsh-memewiki",
-  "version": "0.1.28",
-  "description": "梗百科，内置 8504 条词条。支持本地多轮预查、按需查看完整出处与资料链接、社区同步和通用 Agent 接口。",
+  "version": "0.1.32",
+  "description": "梗百科，本地按语境选梗，保留未知频次与经典用例。内置 8504 条站方资料及 33 条有来源的补充表达，支持多轮预查和通用 Agent 接口。",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
@@ -16,6 +16,8 @@
     "lib",
     "data/memes.db",
     "scripts",
+    "NOTICE",
+    "LICENSE-APACHE-2.0.txt",
     "cordis.patch.yml",
     "README.md"
   ],

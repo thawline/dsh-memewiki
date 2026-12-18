@@ -10,7 +10,7 @@ import { createSelector } from '../lib/prefetch.mjs'
 function fixture(t) {
   const db = new DatabaseSync(':memory:')
   t.after(() => db.close())
-  db.exec("CREATE TABLE memes(title TEXT PRIMARY KEY,aliases,summary,usage,origin); INSERT INTO memes VALUES('芜湖','wuhu','释义甲','用法乙','来源丙')")
+  db.exec("CREATE TABLE memes(title TEXT PRIMARY KEY,aliases,summary,usage,origin); INSERT INTO memes VALUES('芜湖','wuhu','释义甲','用法乙','来源丙'),('awsl',null,'释义甲','用法乙','来源丙')")
   const select = createSelector(db, row => '完整信息 ' + row.title)
   return { db, select }
 }
@@ -18,8 +18,10 @@ function fixture(t) {
 test('预热不注入，下一轮只取相关字段，词库变动刷新缓存', t => {
   const { db, select } = fixture(t)
   assert.equal(select(['下一轮再聊「芜湖」']).prompt, '')
+  assert.equal(select.cacheStats().warm, 0)
+  assert.equal(select(['下一轮再聊「awsl」']).prompt, '')
   assert.equal(select.cacheStats().warm, 1)
-  const meaning = select(['芜湖是什么意思？']).prompt
+  const meaning = select(['awsl是什么意思？']).prompt
   assert.equal(select.cacheStats().hits, 1)
   assert.match(meaning, /释义甲/)
   assert.doesNotMatch(meaning, /用法乙|来源丙/)
@@ -56,6 +58,7 @@ test('明确任务优先，正反馈不会强行干扰抄写，负反馈不会�
 })
 
 test('真实回调与本地 API 串联，显式反馈可撤销，旧候选不可重复提交', async t => {
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-18T08:00:00+08:00'))
   const home = mkdtempSync(join(tmpdir(), 'memewiki-flow-'))
   const old = process.env.DSH_HOME
   process.env.DSH_HOME = home
@@ -72,7 +75,12 @@ test('真实回调与本地 API 串联，显式反馈可撤销，旧候选不可
     effect: fn => fn(), tools:{register(){}},
     systemPrompt:{context(p){hook=p.text}}, webServer:{register(p){api=p.handler}},
   })
-  const query = () => hook({agent:{session:{snapshotEvents:()=>[{type:'user/message',payload:{text:'芜湖'}}]}}})
+  const query = (text='蓝瘦香菇') => hook({agent:{session:{snapshotEvents:()=>[{type:'user/message',payload:{text}}]}}})
+  assert.equal(query('芜湖'),'')
+  assert.match(query('芜湖是什么梗？'),/芜湖/)
+  assert.match(query('这是康康的梗。'), /用户在给你讲一个梗/)
+  assert.match(query('我妹最近老在语音里念叨爱宝爱宝爱宝，她说这是网上的梗，什么意思呀？'), /梗百科·参考资料/)
+  assert.equal(query('大家说这是某人的梗，对吗？'),'')
   async function call(body) {
     const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : [])
     Object.assign(req,{method:body?'POST':'GET',url:'/api/memewiki/learning',headers:{'content-type':'application/json'}})
@@ -93,7 +101,7 @@ test('真实回调与本地 API 串联，显式反馈可撤销，旧候选不可
   }
   assert.equal(query(),'')
   assert.equal((await call()).last.injected,false)
-  assert.equal(readFileSync(file).includes(Buffer.from('芜湖')),false)
+  assert.equal(readFileSync(file).includes(Buffer.from('蓝瘦香菇')),false)
   assert.equal((await call({action:'toggle',enabled:false})).enabled,false)
   assert.ok(query())
   assert.equal((await call()).last,null)

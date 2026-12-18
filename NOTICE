@@ -1,6 +1,13 @@
 dsh-memewiki
 ============
 
+词频数据
+--------
+lib/corpus.mjs 是 jnext 发布的 chinese_word_frequency 的部分数据，采用 Apache License 2.0。
+https://huggingface.co/datasets/jnext/chinese_word_frequency
+保留 seq_monkey_data/word_counter_19_more.tsv 中与本地标题完全相同的行，转为 JavaScript 映射。
+数字表示样本语料的分词计数，未标注网络梗义。许可全文见 LICENSE-APACHE-2.0.txt。
+
 本项目的灵感来自 AstrBot 插件 astrbot_plugin_memewiki。感谢原作者 in1t1a1。
 
 致谢
