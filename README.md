@@ -4,6 +4,8 @@
 
 > DSH 设置页仅适用于 DeepSeek Harness。其他宿主可通过 JavaScript 或标准输入输出接入。
 
+如果暂时没有装 DSH 或 Node ≥ 22.13，想先看查梗、追问出处和接梗用法的实际效果，也可以先在浏览器里[输入网络梗或文案在线试查含义与出处](https://socialistic.ai/zh/skill/dsh-memewiki-547b97?utm_source=github&utm_medium=readme&utm_campaign=20261220-trendy-video-script-tools&utm_content=hyperlink)（基于仓库自带词库运行，无需本地配置）。
+
 致谢：灵感来自 AstrBot 插件 `astrbot_plugin_memewiki`（作者 in1t1a1），谢谢原作者提供的灵感。原仓库已删除，这里不放链接。
 
 v0.1.32 调整了接梗门槛。查不到传播次数时保留点名使用的机会。原库 8,504 条照常编辑、同步，另从公开来源补充 33 个常用表达。本地查询无需联网。
